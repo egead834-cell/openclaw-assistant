@@ -56,3 +56,10 @@
 - Tailwind CSS 响应式布局，支持移动端
 - next.config.ts 添加 output: "standalone"
 ---
+
+## 2026-03-04 - US-007
+- 创建 Dockerfile：多阶段构建（builder + runner），node:20-alpine
+- 创建 docker-compose.yml：app + postgres(pgvector/pgvector:pg16)，健康检查
+- 创建 scripts/entrypoint.sh：启动前运行 db:migrate 和 db:seed
+- 更新 README.md：3 条命令部署说明 + 完整开发文档
+---

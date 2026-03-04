@@ -109,7 +109,7 @@
         "entrypoint.sh 在启动前自动执行 db:migrate 和 db:seed"
       ],
       "priority": 7,
-      "passes": false,
+      "passes": true,
       "notes": "postgres 镜像使用 pgvector/pgvector:pg16"
     },
     {
