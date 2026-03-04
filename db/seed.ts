@@ -2,12 +2,12 @@ import { Pool } from "pg";
 import { readFileSync, readdirSync } from "fs";
 import { createHash } from "crypto";
 import { join } from "path";
-import { OpenAIEmbeddings } from "@langchain/openai";
 
 const CHUNK_SIZE = 800;
+// 使用简单的 TF-IDF 风格伪向量（384维），完全离线，无需外部 API 或模型下载
+const VECTOR_DIM = 384;
 
-function chunkBySection(content: string, sourceFile: string): string[] {
-  // Split by markdown headings (##, ###, etc.) or double newlines
+function chunkBySection(content: string): string[] {
   const sections = content.split(/\n(?=#{1,6}\s)/);
   const chunks: string[] = [];
 
@@ -18,7 +18,6 @@ function chunkBySection(content: string, sourceFile: string): string[] {
     if (trimmed.length <= CHUNK_SIZE) {
       chunks.push(trimmed);
     } else {
-      // Further split long sections into paragraphs
       const paragraphs = trimmed.split(/\n\n+/);
       let current = "";
 
@@ -43,6 +42,55 @@ function computeFileHash(content: string): string {
   return createHash("md5").update(content).digest("hex");
 }
 
+/**
+ * 基于字符 n-gram 的轻量 embedding（完全离线）
+ * 使用 2-gram 和 3-gram 哈希映射到 384 维向量，支持中英文
+ */
+function textToVector(text: string): number[] {
+  const vec = new Float32Array(VECTOR_DIM).fill(0);
+  const normalized = text.toLowerCase().replace(/\s+/g, " ").trim();
+
+  // 2-gram
+  for (let i = 0; i < normalized.length - 1; i++) {
+    const gram = normalized.slice(i, i + 2);
+    const hash = simpleHash(gram) % VECTOR_DIM;
+    vec[Math.abs(hash)] += 1;
+  }
+
+  // 3-gram
+  for (let i = 0; i < normalized.length - 2; i++) {
+    const gram = normalized.slice(i, i + 3);
+    const hash = simpleHash(gram) % VECTOR_DIM;
+    vec[Math.abs(hash)] += 0.5;
+  }
+
+  // 词级别（空格分词）
+  const words = normalized.split(/\s+/);
+  for (const word of words) {
+    if (word.length < 2) continue;
+    const hash = simpleHash(word) % VECTOR_DIM;
+    vec[Math.abs(hash)] += 2;
+  }
+
+  // L2 归一化
+  let norm = 0;
+  for (let i = 0; i < VECTOR_DIM; i++) norm += vec[i] * vec[i];
+  norm = Math.sqrt(norm) || 1;
+  const result: number[] = [];
+  for (let i = 0; i < VECTOR_DIM; i++) result.push(vec[i] / norm);
+
+  return result;
+}
+
+function simpleHash(str: string): number {
+  let h = 5381;
+  for (let i = 0; i < str.length; i++) {
+    h = ((h << 5) + h) ^ str.charCodeAt(i);
+    h = h & 0x7fffffff; // 保持正数
+  }
+  return h;
+}
+
 async function seed() {
   const databaseUrl = process.env.DATABASE_URL;
   if (!databaseUrl) {
@@ -51,32 +99,17 @@ async function seed() {
 
   const pool = new Pool({ connectionString: databaseUrl });
 
-  // Configure embeddings via OpenAI-compatible API (ppinfra)
-  const embeddingsBaseUrl =
-    process.env.OPENAI_BASE_URL ||
-    process.env.EMBEDDINGS_BASE_URL ||
-    "https://api.ppinfra.com/v3/openai";
-  const apiKey = process.env.OPENAI_API_KEY || process.env.ANTHROPIC_API_KEY;
-
-  const embeddings = new OpenAIEmbeddings({
-    model: "text-embedding-ada-002",
-    apiKey,
-    configuration: {
-      baseURL: embeddingsBaseUrl,
-    },
-  });
-
   const knowledgeDir = join(process.cwd(), "knowledge");
   const files = readdirSync(knowledgeDir).filter((f) => f.endsWith(".md"));
 
   console.log(`Found ${files.length} knowledge files: ${files.join(", ")}`);
+  console.log("Using offline n-gram embedding (384 dims, no external API)");
 
   for (const file of files) {
     const filePath = join(knowledgeDir, file);
     const content = readFileSync(filePath, "utf-8");
     const fileHash = computeFileHash(content);
 
-    // Check if file has changed using hash
     const existing = await pool.query(
       "SELECT id FROM documents WHERE source_file = $1 AND file_hash = $2 LIMIT 1",
       [file, fileHash]
@@ -87,17 +120,14 @@ async function seed() {
       continue;
     }
 
-    // Delete old chunks for this file
     await pool.query("DELETE FROM documents WHERE source_file = $1", [file]);
 
-    const chunks = chunkBySection(content, file);
+    const chunks = chunkBySection(content);
     console.log(`Processing ${file}: ${chunks.length} chunks`);
 
     for (let i = 0; i < chunks.length; i++) {
       const chunk = chunks[i];
-      const [embedding] = await embeddings.embedDocuments([chunk]);
-
-      // Format as pgvector string
+      const embedding = textToVector(chunk);
       const vectorStr = `[${embedding.join(",")}]`;
 
       await pool.query(

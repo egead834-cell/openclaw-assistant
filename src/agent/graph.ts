@@ -1,6 +1,5 @@
 import { StateGraph, Annotation, START, END } from "@langchain/langgraph";
 import { ChatAnthropic } from "@langchain/anthropic";
-import { OpenAIEmbeddings } from "@langchain/openai";
 import { Pool } from "pg";
 import {
   HumanMessage,
@@ -27,19 +26,51 @@ const GraphState = Annotation.Root({
 
 type GraphStateType = typeof GraphState.State;
 
-// Initialize embeddings (OpenAI-compatible via ppinfra or standard OpenAI)
-function getEmbeddings() {
-  const baseURL =
-    process.env.OPENAI_BASE_URL ||
-    process.env.EMBEDDINGS_BASE_URL ||
-    "https://api.ppinfra.com/v3/openai";
-  const apiKey = process.env.OPENAI_API_KEY || process.env.ANTHROPIC_API_KEY;
+const VECTOR_DIM = 384;
 
-  return new OpenAIEmbeddings({
-    model: "text-embedding-ada-002",
-    apiKey,
-    configuration: { baseURL },
-  });
+/**
+ * 基于 n-gram 的离线 embedding（与 seed.ts 完全一致）
+ * 无需外部 API 或模型下载
+ */
+function simpleHash(str: string): number {
+  let h = 5381;
+  for (let i = 0; i < str.length; i++) {
+    h = ((h << 5) + h) ^ str.charCodeAt(i);
+    h = h & 0x7fffffff;
+  }
+  return h;
+}
+
+function textToVector(text: string): number[] {
+  const vec = new Float32Array(VECTOR_DIM).fill(0);
+  const normalized = text.toLowerCase().replace(/\s+/g, " ").trim();
+
+  for (let i = 0; i < normalized.length - 1; i++) {
+    const gram = normalized.slice(i, i + 2);
+    const hash = simpleHash(gram) % VECTOR_DIM;
+    vec[Math.abs(hash)] += 1;
+  }
+
+  for (let i = 0; i < normalized.length - 2; i++) {
+    const gram = normalized.slice(i, i + 3);
+    const hash = simpleHash(gram) % VECTOR_DIM;
+    vec[Math.abs(hash)] += 0.5;
+  }
+
+  const words = normalized.split(/\s+/);
+  for (const word of words) {
+    if (word.length < 2) continue;
+    const hash = simpleHash(word) % VECTOR_DIM;
+    vec[Math.abs(hash)] += 2;
+  }
+
+  let norm = 0;
+  for (let i = 0; i < VECTOR_DIM; i++) norm += vec[i] * vec[i];
+  norm = Math.sqrt(norm) || 1;
+  const result: number[] = [];
+  for (let i = 0; i < VECTOR_DIM; i++) result.push(vec[i] / norm);
+
+  return result;
 }
 
 // Initialize LLM
@@ -48,19 +79,21 @@ function getLLM() {
     model: process.env.ANTHROPIC_MODEL || "pa/claude-sonnet-4-6",
     anthropicApiKey: process.env.ANTHROPIC_API_KEY,
     clientOptions: {
-      baseURL: process.env.ANTHROPIC_BASE_URL || "https://api.ppinfra.com/anthropic",
+      baseURL:
+        process.env.ANTHROPIC_BASE_URL || "https://api.ppinfra.com/anthropic",
     },
     streaming: true,
   });
 }
 
-// Retrieve node: vector similarity search
-async function retrieve(state: GraphStateType): Promise<Partial<GraphStateType>> {
+// Retrieve node: vector similarity search using offline n-gram embeddings
+async function retrieve(
+  state: GraphStateType
+): Promise<Partial<GraphStateType>> {
   const lastMessage = state.messages[state.messages.length - 1];
   const query = lastMessage.content as string;
 
-  const embeddings = getEmbeddings();
-  const [queryEmbedding] = await embeddings.embedDocuments([query]);
+  const queryEmbedding = textToVector(query);
   const vectorStr = `[${queryEmbedding.join(",")}]`;
 
   const pool = new Pool({
@@ -79,7 +112,7 @@ async function retrieve(state: GraphStateType): Promise<Partial<GraphStateType>>
 
     const docs = result.rows;
     const context = docs
-      .map((d, i) => `[来源: ${d.source_file}]\n${d.content}`)
+      .map((d) => `[来源: ${d.source_file}]\n${d.content}`)
       .join("\n\n---\n\n");
 
     const sources = [...new Set(docs.map((d) => d.source_file))];
@@ -91,7 +124,9 @@ async function retrieve(state: GraphStateType): Promise<Partial<GraphStateType>>
 }
 
 // Generate node: use LLM to generate answer with context
-async function generate(state: GraphStateType): Promise<Partial<GraphStateType>> {
+async function generate(
+  state: GraphStateType
+): Promise<Partial<GraphStateType>> {
   const llm = getLLM();
 
   const systemPrompt = `你是 OpenClaw 安装助手，专门帮助用户安装和配置 OpenClaw。
