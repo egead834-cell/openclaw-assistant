@@ -15,7 +15,7 @@
         "npm run build 无报错（允许 lint warning）"
       ],
       "priority": 1,
-      "passes": false,
+      "passes": true,
       "notes": "使用 ppinfra Anthropic 兼容 API: baseUrl=https://api.ppinfra.com/anthropic, model=pa/claude-sonnet-4-6"
     },
     {
