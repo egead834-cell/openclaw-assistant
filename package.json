@@ -5,7 +5,10 @@
   "scripts": {
     "dev": "next dev",
     "build": "next build",
-    "start": "next start"
+    "start": "next start",
+    "db:migrate": "npx tsx --tsconfig tsconfig.json db/migrate.ts",
+    "db:seed": "npx tsx --tsconfig tsconfig.json db/seed.ts",
+    "test:agent": "npx tsx --tsconfig tsconfig.json scripts/test-agent.ts"
   },
   "dependencies": {
     "@copilotkit/react-core": "^1.52.1",
@@ -15,6 +18,7 @@
     "@langchain/community": "^1.1.22",
     "@langchain/core": "^1.1.30",
     "@langchain/langgraph": "^1.2.0",
+    "@langchain/openai": "^1.2.12",
     "@types/pg": "^8.18.0",
     "next": "16.1.6",
     "pg": "^8.19.0",
@@ -24,10 +28,13 @@
   },
   "devDependencies": {
     "@tailwindcss/postcss": "^4",
+    "@types/dotenv": "^6.1.1",
     "@types/node": "^20",
     "@types/react": "^19",
     "@types/react-dom": "^19",
+    "dotenv": "^16.6.1",
     "tailwindcss": "^4",
+    "tsx": "^4.21.0",
     "typescript": "^5"
   }
 }

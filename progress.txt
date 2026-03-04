@@ -19,3 +19,10 @@
   - npm install 需要 --legacy-peer-deps
   - @langchain/community 与 @langchain/core 有 peer 依赖冲突，用 --legacy-peer-deps 解决
 ---
+
+## 2026-03-04 - US-002
+- 创建 db/schema.sql：documents 表（id uuid, content, embedding vector(1536), source_file, file_hash, created_at）
+- HNSW 索引（vector_cosine_ops, m=16, ef_construction=64）
+- 创建 db/migrate.ts：使用 pg 连接 DATABASE_URL 执行 schema.sql
+- 添加 npm run db:migrate 命令（使用 tsx）
+---

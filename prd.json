@@ -31,7 +31,7 @@
         "npm run db:migrate 命令可执行迁移"
       ],
       "priority": 2,
-      "passes": false,
+      "passes": true,
       "notes": "使用 pg 直连，不用 ORM，保持简单"
     },
     {
