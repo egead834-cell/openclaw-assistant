@@ -34,3 +34,11 @@
 - 添加 npm run db:seed 命令
 - **Learnings**: createHash 从 crypto 模块导入；__dirname 在 ESM 中不可用，改用 process.cwd()
 ---
+
+## 2026-03-04 - US-004
+- 创建 src/agent/graph.ts：使用 LangGraph StateGraph 实现 RAG 流程
+- GraphState: messages（append reducer）, context, sources
+- retrieve 节点：向量相似度检索 top-5 文档（cosine distance）
+- generate 节点：ChatAnthropic（ppinfra endpoint）生成中文回答，附参考来源
+- 支持多轮对话（messages 列表累积）
+---

@@ -62,7 +62,7 @@
         "Agent 支持多轮对话上下文"
       ],
       "priority": 4,
-      "passes": false,
+      "passes": true,
       "notes": "ANTHROPIC_BASE_URL=https://api.ppinfra.com/anthropic, MODEL=pa/claude-sonnet-4-6"
     },
     {
