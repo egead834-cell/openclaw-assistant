@@ -93,7 +93,7 @@
         "界面样式简洁，支持移动端"
       ],
       "priority": 6,
-      "passes": false,
+      "passes": true,
       "notes": ""
     },
     {

@@ -49,3 +49,10 @@
 - 注册 askOpenClawAssistant action，调用 RAG graph
 - 使用 copilotRuntimeNextJSAppRouterEndpoint（支持 POST/GET + streaming）
 ---
+
+## 2026-03-04 - US-006
+- 更新 src/app/page.tsx：CopilotChat 组件，中文欢迎语，OpenClaw 安装助手标题
+- 更新 src/app/layout.tsx：CopilotKit Provider，页面标题改为「OpenClaw 安装助手」
+- Tailwind CSS 响应式布局，支持移动端
+- next.config.ts 添加 output: "standalone"
+---
