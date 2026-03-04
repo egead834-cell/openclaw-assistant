@@ -77,7 +77,7 @@
         "curl 测试 /api/copilotkit 返回正常响应"
       ],
       "priority": 5,
-      "passes": false,
+      "passes": true,
       "notes": ""
     },
     {

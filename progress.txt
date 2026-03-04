@@ -42,3 +42,10 @@
 - generate 节点：ChatAnthropic（ppinfra endpoint）生成中文回答，附参考来源
 - 支持多轮对话（messages 列表累积）
 ---
+
+## 2026-03-04 - US-005
+- 创建 src/app/api/copilotkit/route.ts
+- 使用 CopilotRuntime + AnthropicAdapter（ppinfra endpoint）
+- 注册 askOpenClawAssistant action，调用 RAG graph
+- 使用 copilotRuntimeNextJSAppRouterEndpoint（支持 POST/GET + streaming）
+---
