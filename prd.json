@@ -46,7 +46,7 @@
         "npm run db:seed 命令可执行数据入库"
       ],
       "priority": 3,
-      "passes": false,
+      "passes": true,
       "notes": "OpenClaw 安装相关的真实知识内容"
     },
     {

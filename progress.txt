@@ -26,3 +26,11 @@
 - 创建 db/migrate.ts：使用 pg 连接 DATABASE_URL 执行 schema.sql
 - 添加 npm run db:migrate 命令（使用 tsx）
 ---
+
+## 2026-03-04 - US-003
+- 创建 db/seed.ts：读取 knowledge/*.md，按 Markdown 章节分块（800字/块）
+- 使用 MD5 hash 实现增量更新，跳过未变化文件
+- 使用 @langchain/openai OpenAIEmbeddings（ppinfra OpenAI 兼容 API）生成 embeddings
+- 添加 npm run db:seed 命令
+- **Learnings**: createHash 从 crypto 模块导入；__dirname 在 ESM 中不可用，改用 process.cwd()
+---
