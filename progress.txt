@@ -63,3 +63,10 @@
 - 创建 scripts/entrypoint.sh：启动前运行 db:migrate 和 db:seed
 - 更新 README.md：3 条命令部署说明 + 完整开发文档
 ---
+
+## 2026-03-04 - US-008
+- 创建 scripts/test-agent.ts：测试 DB 连接、pgvector、Agent 问答3个用例
+- 安装 dotenv 用于加载 .env.local/.env
+- 添加 npm run test:agent 命令
+- 项目通过 npm run build 无报错
+---
