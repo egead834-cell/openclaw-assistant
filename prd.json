@@ -1,0 +1,131 @@
+{
+  "project": "OpenClaw Installation Assistant",
+  "branchName": "main",
+  "description": "基于 CopilotKit + LangGraph + PostgreSQL 的 OpenClaw 安装指导助手。用户可以通过对话界面询问安装问题，系统从 MD 知识库文件中检索并给出精准回答。",
+  "userStories": [
+    {
+      "id": "US-001",
+      "title": "项目脚手架与基础配置",
+      "description": "As a developer, I want a working Next.js project with CopilotKit and LangGraph dependencies configured, so that I can build the assistant on top of it.",
+      "acceptanceCriteria": [
+        "Next.js 14 (App Router) 项目初始化完成",
+        "package.json 包含 @copilotkit/react-core, @copilotkit/react-ui, @copilotkit/runtime, @langchain/langgraph, @langchain/anthropic, pg, pgvector 依赖",
+        "TypeScript 配置正确",
+        "项目根目录有 .env.example 文件（包含 ANTHROPIC_API_KEY, ANTHROPIC_BASE_URL, DATABASE_URL 等环境变量说明）",
+        "npm run build 无报错（允许 lint warning）"
+      ],
+      "priority": 1,
+      "passes": false,
+      "notes": "使用 ppinfra Anthropic 兼容 API: baseUrl=https://api.ppinfra.com/anthropic, model=pa/claude-sonnet-4-6"
+    },
+    {
+      "id": "US-002",
+      "title": "PostgreSQL + pgvector 数据库 Schema",
+      "description": "As a developer, I want a database schema with vector search support, so that the assistant can store and retrieve knowledge base embeddings.",
+      "acceptanceCriteria": [
+        "db/schema.sql 文件存在，包含 documents 表（id, content, embedding, source_file, created_at）",
+        "documents 表有 pgvector 的 vector(1536) 类型列",
+        "有 HNSW 或 IVFFlat 索引以支持高效向量搜索",
+        "db/migrate.ts 脚本可运行 schema 迁移",
+        "db/seed.ts 脚本可从 knowledge/ 目录加载 MD 文件并向量化入库",
+        "npm run db:migrate 命令可执行迁移"
+      ],
+      "priority": 2,
+      "passes": false,
+      "notes": "使用 pg 直连，不用 ORM，保持简单"
+    },
+    {
+      "id": "US-003",
+      "title": "知识库 MD 文件管理",
+      "description": "As an operator, I want to maintain knowledge in MD files, so that I can easily update installation guides without touching code.",
+      "acceptanceCriteria": [
+        "knowledge/ 目录下有示例 MD 文件（至少 3 个：安装指南、常见问题、故障排除）",
+        "MD 文件按章节自动分块（每块不超过 800 tokens）",
+        "db/seed.ts 可读取 knowledge/*.md 并生成 embeddings 入库",
+        "支持增量更新（文件 hash 对比，只更新变化的文件）",
+        "npm run db:seed 命令可执行数据入库"
+      ],
+      "priority": 3,
+      "passes": false,
+      "notes": "OpenClaw 安装相关的真实知识内容"
+    },
+    {
+      "id": "US-004",
+      "title": "LangGraph RAG Agent",
+      "description": "As a user, I want the backend AI agent to retrieve relevant knowledge and answer my questions accurately.",
+      "acceptanceCriteria": [
+        "src/agent/graph.ts 使用 LangGraph 实现 RAG 流程",
+        "Graph 节点包括：retrieve（向量检索）、generate（生成回答）",
+        "retrieve 节点从 PostgreSQL pgvector 检索 top-5 相似文档",
+        "generate 节点使用 Anthropic Claude (ppinfra endpoint) 生成回答",
+        "回答包含参考来源（来自哪个 MD 文件）",
+        "Agent 支持多轮对话上下文"
+      ],
+      "priority": 4,
+      "passes": false,
+      "notes": "ANTHROPIC_BASE_URL=https://api.ppinfra.com/anthropic, MODEL=pa/claude-sonnet-4-6"
+    },
+    {
+      "id": "US-005",
+      "title": "CopilotKit 后端 API Route",
+      "description": "As a developer, I want a CopilotKit runtime endpoint that connects to my LangGraph agent.",
+      "acceptanceCriteria": [
+        "src/app/api/copilotkit/route.ts 存在且正确配置 CopilotRuntime",
+        "LangGraph agent 作为 action 注册到 CopilotRuntime",
+        "API route 支持流式响应（streaming）",
+        "环境变量从 .env 读取（ANTHROPIC_API_KEY, DATABASE_URL）",
+        "curl 测试 /api/copilotkit 返回正常响应"
+      ],
+      "priority": 5,
+      "passes": false,
+      "notes": ""
+    },
+    {
+      "id": "US-006",
+      "title": "聊天界面 UI",
+      "description": "As a user, I want a clean chat interface to ask OpenClaw installation questions.",
+      "acceptanceCriteria": [
+        "src/app/page.tsx 渲染主页，包含聊天窗口",
+        "使用 CopilotKit 的 CopilotChat 或 CopilotPopup 组件",
+        "界面有欢迎语（中文）：解释这是 OpenClaw 安装助手",
+        "支持中文输入和回答",
+        "页面标题为「OpenClaw 安装助手」",
+        "界面样式简洁，支持移动端"
+      ],
+      "priority": 6,
+      "passes": false,
+      "notes": ""
+    },
+    {
+      "id": "US-007",
+      "title": "Docker 一键部署配置",
+      "description": "As an operator, I want a single Dockerfile to build and run the entire application.",
+      "acceptanceCriteria": [
+        "根目录有 Dockerfile（多阶段构建：builder + runner）",
+        "Dockerfile 包含 Next.js 构建和运行",
+        "docker-compose.yml 包含 app + postgres（带 pgvector）两个服务",
+        "docker-compose.yml 有健康检查配置",
+        "README.md 包含完整部署步骤（3 条命令内完成部署）",
+        "entrypoint.sh 在启动前自动执行 db:migrate 和 db:seed"
+      ],
+      "priority": 7,
+      "passes": false,
+      "notes": "postgres 镜像使用 pgvector/pgvector:pg16"
+    },
+    {
+      "id": "US-008",
+      "title": "端到端测试与验证",
+      "description": "As a developer, I want the full system to work end-to-end with a test question.",
+      "acceptanceCriteria": [
+        "npm run test:e2e 或等效命令可运行集成测试",
+        "测试覆盖：DB 连接、向量搜索、Agent 调用链",
+        "README.md 有明确的本地开发启动说明",
+        "项目通过 npm run build 无错误",
+        "scripts/test-agent.ts 脚本可手动测试 Agent 问答"
+      ],
+      "priority": 8,
+      "passes": false,
+      "notes": ""
+    }
+  ]
+}
